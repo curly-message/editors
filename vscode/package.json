@@ -1,0 +1,150 @@
+{
+  "name": "curly-message-format",
+  "displayName": "Curly Message Format",
+  "description": "Colours the messages of the Curly Message Format: in a file of their own, in the strings of a JSON document and in the scalars of a YAML catalogue.",
+  "version": "0.1.0",
+  "publisher": "curly-message",
+  "private": true,
+  "license": "MIT",
+  "author": "Jarda Svoboda",
+  "type": "module",
+  "engines": {
+    "node": ">=22",
+    "vscode": "^1.97.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "keywords": [
+    "curly-message",
+    "i18n",
+    "internationalization",
+    "translations",
+    "interpolation"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/curly-message/editors.git",
+    "directory": "vscode"
+  },
+  "bugs": {
+    "url": "https://github.com/curly-message/spec/issues"
+  },
+  "homepage": "https://curlymessage.dev/",
+  "files": [
+    "languages",
+    "syntaxes",
+    "CHANGELOG.md",
+    "LICENSE",
+    "THIRD-PARTY-NOTICES.md"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "curly-message",
+        "aliases": [
+          "Curly Message"
+        ],
+        "configuration": "./languages/curly-message.json"
+      },
+      {
+        "id": "curly-message-yaml",
+        "aliases": [
+          "Curly Message (YAML)"
+        ],
+        "configuration": "./languages/curly-message-yaml.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "curly-message",
+        "scopeName": "text.curly-message",
+        "path": "./syntaxes/curly-message.tmLanguage.json"
+      },
+      {
+        "language": "curly-message-yaml",
+        "scopeName": "source.yaml.curly-message",
+        "path": "./syntaxes/curly-message-yaml.tmLanguage.json",
+        "unbalancedBracketScopes": [
+          "invalid.illegal",
+          "meta.scalar.yaml",
+          "storage.type.tag.shorthand.yaml",
+          "keyword.control.flow"
+        ]
+      },
+      {
+        "scopeName": "curly-message.injection.json",
+        "path": "./syntaxes/curly-message.injection.json.tmLanguage.json",
+        "injectTo": [
+          "source.json"
+        ]
+      },
+      {
+        "scopeName": "curly-message.injection.yaml-double",
+        "path": "./syntaxes/curly-message.injection.yaml-double.tmLanguage.json",
+        "injectTo": [
+          "source.yaml.curly-message"
+        ]
+      },
+      {
+        "scopeName": "curly-message.injection.yaml-single",
+        "path": "./syntaxes/curly-message.injection.yaml-single.tmLanguage.json",
+        "injectTo": [
+          "source.yaml.curly-message"
+        ]
+      },
+      {
+        "scopeName": "curly-message.injection.yaml-plain",
+        "path": "./syntaxes/curly-message.injection.yaml-plain.tmLanguage.json",
+        "injectTo": [
+          "source.yaml.curly-message"
+        ]
+      },
+      {
+        "scopeName": "curly-message.injection.yaml-block",
+        "path": "./syntaxes/curly-message.injection.yaml-block.tmLanguage.json",
+        "injectTo": [
+          "source.yaml.curly-message"
+        ]
+      }
+    ],
+    "configurationDefaults": {
+      "[curly-message-yaml]": {
+        "editor.insertSpaces": true,
+        "editor.tabSize": 2,
+        "editor.autoIndent": "advanced",
+        "diffEditor.ignoreTrimWhitespace": false,
+        "editor.defaultColorDecorators": "never",
+        "editor.quickSuggestions": {
+          "strings": "on"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "bench": "npm run build && node bench/harness.mjs",
+    "lint": "eslint . --max-warnings=0",
+    "lint:fix": "eslint --fix .",
+    "pretest": "npm run build && npm run lint",
+    "test": "node --test \"tests/*.test.mjs\" && node tests/dist.mjs",
+    "smoke": "npm run build && node tests/smoke/run.mjs",
+    "prepare": "cd .. && simple-git-hooks vscode/.simple-git-hooks.json"
+  },
+  "devDependencies": {
+    "@curly-message/conformance": "4.2.0",
+    "@curly-message/parser": "3.2.0",
+    "@eslint/js": "^10.0.1",
+    "@stylistic/eslint-plugin": "^5.10.0",
+    "@vscode/test-electron": "3.1.0",
+    "@vscode/vsce": "4.1.1",
+    "eslint": "^10.8.1",
+    "globals": "^17.11.0",
+    "ovsx": "1.4.0",
+    "simple-git-hooks": "^2.13.1",
+    "vscode-oniguruma": "2.0.1",
+    "vscode-textmate": "9.3.2",
+    "yaml": "2.9.1",
+    "yauzl": "3.4.0"
+  }
+}
