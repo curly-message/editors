@@ -1,0 +1,12 @@
+{
+  "name": "curly-message-smoke",
+  "displayName": "Curly Message Format smoke run",
+  "description": "Reads back the scopes VS Code gives the documents of a smoke run.",
+  "version": "0.0.0",
+  "publisher": "curly-message",
+  "private": true,
+  "engines": {
+    "vscode": "^1.0.0"
+  },
+  "main": "./index.cjs"
+}
