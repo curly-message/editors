@@ -1,0 +1,357 @@
+name: VS Code publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'The version to release, as X.Y.Z: an odd minor is a pre-release, an even one a release'
+        required: true
+        type: string
+
+# After the tests, a release runs in three jobs: `version` settles what is
+# released, `build` builds, tests and benchmarks the one `.vsix` with no
+# credential that can push or publish, and `release` holds the App's key and
+# the right to publish and takes the build as files. `build` installs and
+# runs every dependency; `release` runs two of them, the registries' own
+# publishing tools, since each registry is published to through its tool, and
+# installs them from the lockfile with no install script. Written out here
+# rather than as a reusable workflow: the publisher each registry trusts names
+# this file.
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  version:
+    needs: tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+        working-directory: vscode
+    outputs:
+      name: ${{ steps.version.outputs.name }}
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+      patch: ${{ steps.bump.outputs.patch }}
+      changes: ${{ steps.bump.outputs.changes }}
+
+    steps:
+      - name: Refuse anything but main
+        working-directory: .
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::A release is cut from main only, not from $GITHUB_REF_NAME."; exit 1; }
+
+      # No credential stays in a checkout for what runs after it to read.
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # The VS Marketplace takes `major.minor.patch` and nothing after it, so a
+      # pre-release is told from a release by its minor: odd is a pre-release
+      # and even a release, and VS Code offers a user of pre-releases the
+      # highest version of either. Which of the two a version is is read off
+      # the version here and nowhere asked. `release.mjs` holds the version
+      # to the tags: above the newest of its own kind, so each line only moves
+      # forward, and a pre-release above the newest release. The changelog's
+      # pending section names the version it will be released as, and is cut
+      # under it.
+      - name: Settle the version
+        id: version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          git fetch --quiet --no-tags origin 'refs/tags/vscode-v*:refs/tags/vscode-v*'
+          git tag -l 'vscode-v*' | sed 's/^vscode-v//' | node release.mjs next "$VERSION"
+          # One spelling of the heading, read by the gate, by the version it
+          # names and by the rewrite.
+          heading='### ([0-9]+\.[0-9]+\.[0-9]+) \(Unreleased\)'
+          sections=$(grep -cE "^$heading$" CHANGELOG.md) || sections=0
+          [ "$sections" = 1 ] || { echo "::error::CHANGELOG.md holds $sections sections headed '### <major.minor.patch> (Unreleased)'; a release reads exactly one."; exit 1; }
+          declared=$(sed -nE "s/^$heading$/\1/p" CHANGELOG.md)
+          [ "$declared" = "$VERSION" ] || { echo "::error::CHANGELOG.md's pending section names $declared, not $VERSION. Release what the section names, or rewrite its heading."; exit 1; }
+          sed -i -E "s/^$heading$/## \1/" CHANGELOG.md
+          npm version "$VERSION" --no-git-tag-version --allow-same-version --ignore-scripts > /dev/null
+          echo "name=$(node -p "require('./package.json').name")" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$(node release.mjs prerelease "$VERSION")" >> "$GITHUB_OUTPUT"
+
+      # The other jobs check out the same commit and apply the bump as this
+      # patch, held to the files it changed here.
+      - name: Record the bump
+        id: bump
+        working-directory: .
+        run: |
+          echo "patch=$(git diff --binary | base64 -w0)" >> "$GITHUB_OUTPUT"
+          echo "changes=$(git status --porcelain | cut -c4- | paste -sd ' ' -)" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+        working-directory: vscode
+    outputs:
+      file: ${{ steps.pack.outputs.file }}
+      digest: ${{ steps.pack.outputs.digest }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # From the root: run in a subdirectory, git apply drops every path
+      # outside it without a word.
+      - name: Apply the bump
+        working-directory: .
+        env:
+          PATCH: ${{ needs.version.outputs.patch }}
+          CHANGES: ${{ needs.version.outputs.changes }}
+        run: |
+          base64 -d <<< "$PATCH" | git apply
+          changes=$(git status --porcelain | cut -c4- | paste -sd ' ' -)
+          [ "$changes" = "$CHANGES" ] || { echo "::error::The bump changes '$changes' here and changed '$CHANGES' where it was made."; exit 1; }
+
+      # No install script runs: the build needs none, and what this job builds
+      # is what is published.
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      # The build, then the suite over the source and over the `.vsix` it
+      # packed, at the version being released: the suite holds the
+      # pre-release mark in the `.vsix` to the version's minor.
+      - name: Build and test
+        run: npm test
+
+      # The same `.vsix`, installed into the oldest VS Code its manifest
+      # allows and into the current one, before anything is published.
+      - name: Open documents in VS Code
+        run: xvfb-run -a node tests/smoke/run.mjs
+
+      # Each release records what its build costs, measured on the runner
+      # that builds it; a row that fails stops the release here.
+      - name: Benchmark
+        run: node bench/harness.mjs > "$RUNNER_TEMP/BENCH.md"
+
+      # The digest is what the release job, and whoever publishes this file
+      # by hand, holds the file to.
+      - name: Record the build
+        id: pack
+        env:
+          NAME: ${{ needs.version.outputs.name }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          file="$NAME-$VERSION.vsix"
+          [ "$(find dist -mindepth 1 | paste -sd ' ' -)" = "dist/$file" ] || { echo "::error::The build is to write dist/$file and nothing else."; exit 1; }
+          digest=$(sha256sum -- "dist/$file" | cut -d' ' -f1)
+          echo "$file is sha256:$digest"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the extension
+        uses: actions/upload-artifact@v7
+        with:
+          path: vscode/dist/${{ steps.pack.outputs.file }}
+          archive: false
+          if-no-files-found: error
+
+      - name: Upload the benchmark
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/BENCH.md
+          archive: false
+          if-no-files-found: error
+
+  release:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    environment: release
+    concurrency: publish-vscode
+    permissions:
+      contents: read
+      id-token: write # trusted publishing, of both registries
+    defaults:
+      run:
+        shell: bash
+        working-directory: vscode
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Apply the bump
+        working-directory: .
+        env:
+          PATCH: ${{ needs.version.outputs.patch }}
+          CHANGES: ${{ needs.version.outputs.changes }}
+        run: |
+          base64 -d <<< "$PATCH" | git apply
+          changes=$(git status --porcelain | cut -c4- | paste -sd ' ' -)
+          [ "$changes" = "$CHANGES" ] || { echo "::error::The bump changes '$changes' here and changed '$CHANGES' where it was made."; exit 1; }
+
+      # Each into a directory of its own, as the file it was uploaded as, so
+      # nothing the build carries is unpacked or lands where git would read
+      # it.
+      - name: Download the extension
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.build.outputs.file }}
+          path: ${{ runner.temp }}/extension
+          skip-decompress: true
+
+      - name: Download the benchmark
+        uses: actions/download-artifact@v8
+        with:
+          name: BENCH.md
+          path: ${{ runner.temp }}/benchmark
+          skip-decompress: true
+
+      # The one file the build recorded, held to its digest, and the
+      # benchmark it measured; anything else fails the release.
+      - name: Take the build
+        env:
+          FILE: ${{ needs.build.outputs.file }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: |
+          # On its own, so that a find which cannot read the build fails the step.
+          held=$(cd "$RUNNER_TEMP" && find extension benchmark -mindepth 1 | LC_ALL=C sort | paste -sd ' ' -)
+          [ "$held" = "benchmark/BENCH.md extension/$FILE" ] && [ -f "$RUNNER_TEMP/extension/$FILE" ] && [ ! -L "$RUNNER_TEMP/extension/$FILE" ] && [ -f "$RUNNER_TEMP/benchmark/BENCH.md" ] && [ ! -L "$RUNNER_TEMP/benchmark/BENCH.md" ] || { echo "::error::The build is to hold $FILE and BENCH.md, as files, and nothing else; it holds '$held'."; exit 1; }
+          digest=$(sha256sum -- "$RUNNER_TEMP/extension/$FILE" | cut -d' ' -f1)
+          [ "$digest" = "$DIGEST" ] || { echo "::error::$FILE is sha256:$digest here and was sha256:$DIGEST where it was built."; exit 1; }
+          cp "$RUNNER_TEMP/benchmark/BENCH.md" .
+          git add BENCH.md
+
+      # The registries' tools, as the lockfile pins them, with no install
+      # script run.
+      - name: Install the publishing tools
+        run: npm ci --ignore-scripts
+
+      # The release commit, its tag and the GitHub release are the app's: its
+      # token passes the rules on main, and unlike the workflow's own token, a
+      # push made with it starts the workflows that watch the branch.
+      - name: Mint the release token
+        id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+
+      # Before either registry is published to, since the README in the
+      # `.vsix` links to the tree at this tag. One atomic push carries the
+      # commit and the tag: either both land or neither. The token reaches
+      # git through the environment of this step alone. Where the tag is on
+      # origin already, a re-run of this job finishes the release it names:
+      # the commit made here holds the tagged tree, and the steps after this
+      # one run on the tagged commit with nothing pushed.
+      - name: Commit, tag and push
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP: ${{ steps.app.outputs.app-slug }}
+          NAME: ${{ needs.version.outputs.name }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          id=$(gh api "/users/$APP[bot]" --jq .id)
+          git config user.name "$APP[bot]"
+          git config user.email "$id+$APP[bot]@users.noreply.github.com"
+          git commit --all --message "chore(vscode): release $NAME@$VERSION"
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          export GIT_CONFIG_VALUE_0
+          prefix="vscode-v"
+          tag="$prefix$VERSION"
+          tags=$(git ls-remote --tags origin "refs/tags/$prefix*")
+          versions=$(sed -n "s|^[0-9a-f]*[[:space:]]refs/tags/$prefix\([^^]*\)$|\1|p" <<< "$tags")
+          if ! grep -qxF "$VERSION" <<< "$versions"; then
+            git tag --annotate --message "$NAME@$VERSION" "$tag"
+            git push --atomic origin main "$tag"
+          else
+            git fetch --no-tags --depth=1 origin "refs/tags/$tag:refs/tags/$tag"
+            [ "$(git rev-parse "$tag^{tree}")" = "$(git rev-parse 'HEAD^{tree}')" ] || { echo "::error::$tag holds another release than the one this run commits."; exit 1; }
+            node release.mjs finish "$VERSION" <<< "$versions"
+            git reset --soft "$tag^{commit}"
+            echo "::notice::$tag holds this release already, so the run finishes it from there and pushes nothing."
+          fi
+
+      # No token: the Marketplace trusts this workflow's OIDC identity (the
+      # publisher's policy names the repository, this file and the release
+      # environment). The file published is the one the build packed, which
+      # carries its own pre-release mark. A version the Marketplace holds
+      # already is passed over, as when this job is re-run.
+      - name: Publish to the VS Marketplace
+        env:
+          FILE: ${{ needs.build.outputs.file }}
+        run: node node_modules/@vscode/vsce/vsce publish --oidc --packagePath "$RUNNER_TEMP/extension/$FILE" --skip-duplicate
+
+      # The same file. A version Open VSX holds already passes where the file
+      # it serves is this build, as after the first version, which is
+      # published by hand before the registry can be told to trust this
+      # workflow, and fails the release where it is not.
+      - name: Publish to Open VSX
+        env:
+          NAME: ${{ needs.version.outputs.name }}
+          VERSION: ${{ needs.version.outputs.version }}
+          FILE: ${{ needs.build.outputs.file }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: |
+          publisher=$(node -p "require('./package.json').publisher")
+          status=$(curl -sS -o "$RUNNER_TEMP/held.json" -w '%{http_code}' "https://open-vsx.org/api/$publisher/$NAME/$VERSION")
+          case "$status" in
+            404) node node_modules/ovsx/bin/ovsx publish --trusted-publishing "$RUNNER_TEMP/extension/$FILE" ;;
+            200)
+              curl -sSfL -o "$RUNNER_TEMP/held.vsix" "$(jq -r .files.download "$RUNNER_TEMP/held.json")"
+              held=$(sha256sum -- "$RUNNER_TEMP/held.vsix" | cut -d' ' -f1)
+              [ "$held" = "$DIGEST" ] || { echo "::error::Open VSX holds $publisher.$NAME $VERSION as sha256:$held, and this build is sha256:$DIGEST."; exit 1; }
+              echo "::notice::Open VSX holds $publisher.$NAME $VERSION as this build already, so nothing is published." ;;
+            *) echo "::error::Open VSX answers $status for $publisher.$NAME $VERSION, where a version it holds answers 200 and one it does not 404."; exit 1 ;;
+          esac
+
+      # The release notes are the changelog section this release cut, with
+      # the digest of the file both registries were given, which the release
+      # carries too. A published release passes.
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          NAME: ${{ needs.version.outputs.name }}
+          VERSION: ${{ needs.version.outputs.version }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+          FILE: ${{ needs.build.outputs.file }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: |
+          tag="vscode-v$VERSION"
+          if ! release=$(gh release view "$tag" --json isDraft 2> "$RUNNER_TEMP/release.err"); then
+            grep -qx 'release not found' "$RUNNER_TEMP/release.err" || { cat "$RUNNER_TEMP/release.err" >&2; exit 1; }
+          fi
+          if [ -n "$release" ]; then
+            [ "$(jq -r .isDraft <<< "$release")" = false ] || { echo "::error::The GitHub release $tag is a draft, which this workflow does not leave: publish or delete it, then re-run."; exit 1; }
+            echo "::notice::The GitHub release $tag is published already."
+            exit 0
+          fi
+          awk -v heading="## $VERSION" '$0 == heading { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          printf '\n`%s`, as both registries hold it: sha256 `%s`\n' "$FILE" "$DIGEST" >> "$RUNNER_TEMP/notes.md"
+          [ "$PRERELEASE" = true ] && prerelease=--prerelease || prerelease=
+          gh release create "$tag" "$RUNNER_TEMP/extension/$FILE" --verify-tag --title "$NAME@$VERSION" --notes-file "$RUNNER_TEMP/notes.md" $prerelease
