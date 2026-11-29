@@ -3,7 +3,7 @@
 Versions of the Curly Message Format extension for VS Code. A version with an
 odd minor is a pre-release and one with an even minor a release.
 
-### 0.1.0 (Unreleased)
+## 0.1.0
 
 The first version, a pre-release.
 
