@@ -59,7 +59,7 @@ Tech stack of `vscode/` — **ground truth, do not assume otherwise**:
 | | |
 |---|---|
 | Package | `curly-message.curly-message-format` for VS Code (publisher `curly-message`, name `curly-message-format`), on the VS Marketplace and Open VSX; unreleased, `0.1.0` to be its first pre-release. `private` to npm, which never holds it |
-| What ships | a `.vsix` of declarations alone: the manifest, the grammars as JSON, two language configurations, the README, the changelog and the licences. No JavaScript, no `main`, no activation |
+| What ships | a `.vsix` of declarations alone: the manifest, the grammars as JSON, two language configurations, the icon, the README, the changelog and the licences. No JavaScript, no `main`, no activation |
 | Language | JavaScript, ESM only, for the grammar's builder, the build, the tests and the benchmark |
 | Package manager | npm, one lockfile |
 | Build | `node build.mjs`: the grammars into `syntaxes/`, then `@vscode/vsce` packs the `.vsix` into `dist/`, reproducibly; neither is committed |
@@ -90,6 +90,7 @@ Map of `vscode/`:
 | `grammar/divergences.json`, `grammar/README.md` | the classes of message the grammar draws otherwise than a parser reads them, and the grammar's documentation |
 | `build.mjs` | the build: `syntaxes()`, the grammars the manifest registers, and the `.vsix`, with its fixed times and permissions |
 | `release.mjs` | what the publish workflow holds a version to: the tags before it when it is released, and when a re-run finishes it |
+| `images/icon.png` | the icon: `spec`'s `brand/curly-icon.svg` in its dark treatment, 256 pixels a side, under the terms of the marks |
 | `languages/` | the language configurations: `curly-message.json`, and `curly-message-yaml.json`, a copy of VS Code's own for YAML |
 | `tests/grammar.test.mjs` | the grammar held to the parser's tree (see *Tests*) |
 | `tests/extension.test.mjs` | the manifest, the `.vsix` and the READMEs |

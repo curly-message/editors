@@ -131,6 +131,17 @@ test('links its README to files the package holds', () => {
   for (const to of local) assert.ok(existsSync(join(root, DIST ? to.slice(TREE.length + 1) : to)), to);
 });
 
+// The registries and VS Code show only a PNG as an extension's icon, and the
+// VS Marketplace none under 128 pixels a side.
+test('shows a square PNG of 128 pixels or more as its icon', () => {
+  const icon = readFileSync(join(HELD, manifest.icon));
+
+  assert.deepEqual([...icon.subarray(0, 8)], [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+  assert.equal(icon.toString('latin1', 12, 16), 'IHDR');
+  assert.equal(icon.readUInt32BE(16), icon.readUInt32BE(20));
+  assert.ok(icon.readUInt32BE(16) >= 128, `${icon.readUInt32BE(16)} pixels a side`);
+});
+
 test('packs what it ships, and nothing else', { skip: !VSIX }, async () => {
   const files = await unpack(VSIX);
 
@@ -140,6 +151,7 @@ test('packs what it ships, and nothing else', { skip: !VSIX }, async () => {
     'extension/LICENSE.txt',
     'extension/THIRD-PARTY-NOTICES.md',
     'extension/changelog.md',
+    `extension/${manifest.icon}`,
     'extension/package.json',
     'extension/readme.md',
     ...languages.map(({ configuration }) => `extension/${configuration.slice(2)}`),
