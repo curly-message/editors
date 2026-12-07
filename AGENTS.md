@@ -58,7 +58,7 @@ Tech stack of `vscode/` — **ground truth, do not assume otherwise**:
 
 | | |
 |---|---|
-| Package | `curly-message.curly-message-format` for VS Code (publisher `curly-message`, name `curly-message-format`), on the VS Marketplace and Open VSX; unreleased, `0.1.0` to be its first pre-release. `private` to npm, which never holds it |
+| Package | `curly-message.curly-message-format` for VS Code (publisher `curly-message`, name `curly-message-format`), on the VS Marketplace and Open VSX; `0.1.0` its first pre-release, `1.0.0` to be its first release. `private` to npm, which never holds it |
 | What ships | a `.vsix` of declarations alone: the manifest, the grammars as JSON, two language configurations, the icon, the README, the changelog and the licences. No JavaScript, no `main`, no activation |
 | Language | JavaScript, ESM only, for the grammar's builder, the build, the tests and the benchmark |
 | Package manager | npm, one lockfile |

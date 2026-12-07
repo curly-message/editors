@@ -13,16 +13,16 @@ see *What it does not draw* below.
 
 ## Installing
 
-Every version before `1.0.0` is a pre-release. In the Extensions view, search
-for `curly-message.curly-message-format` and choose **Install Pre-Release**,
-or from a terminal:
+In the Extensions view, search for `curly-message.curly-message-format` and
+choose **Install**, or from a terminal:
 
 ```sh
-code --install-extension curly-message.curly-message-format --pre-release
+code --install-extension curly-message.curly-message-format
 ```
 
-A version with an odd minor (`0.1.0`, `1.1.0`) is a pre-release and one with
-an even minor (`1.0.0`, `1.2.0`) a release. The extension needs VS Code 1.97
+A version with an odd minor (`0.1.0`, `1.1.0`) is a pre-release, which
+**Switch to Pre-Release Version** installs, and one with an even minor
+(`1.0.0`, `1.2.0`) a release. The extension needs VS Code 1.97
 or later, the first whose own YAML grammar is the one a YAML catalogue is
 coloured through.
 
