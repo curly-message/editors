@@ -150,4 +150,6 @@ Issues are filed in the family's shared tracker,
 
 [MIT](./LICENSE). The language configuration of `curly-message-yaml` is VS
 Code's own for YAML, under the terms
-[`THIRD-PARTY-NOTICES.md`](./THIRD-PARTY-NOTICES.md) gives.
+[`THIRD-PARTY-NOTICES.md`](./THIRD-PARTY-NOTICES.md) gives. The icon is the
+format's mark, which the MIT licence does not cover: it is under
+[the terms of the marks](https://github.com/curly-message/spec/blob/main/brand/LICENSE).

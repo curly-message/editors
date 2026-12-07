@@ -4,6 +4,7 @@
   "description": "Colours the messages of the Curly Message Format: in a file of their own, in the strings of a JSON document and in the scalars of a YAML catalogue.",
   "version": "0.1.0",
   "publisher": "curly-message",
+  "icon": "images/icon.png",
   "private": true,
   "license": "MIT",
   "author": "Jarda Svoboda",
@@ -32,6 +33,7 @@
   },
   "homepage": "https://curlymessage.dev/",
   "files": [
+    "images/icon.png",
     "languages",
     "syntaxes",
     "CHANGELOG.md",
