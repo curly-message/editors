@@ -5,6 +5,9 @@ odd minor is a pre-release and one with an even minor a release.
 
 ### 1.0.0 (Unreleased)
 
+The first release. Its scope names, with the language ids and the extension's
+id, are now its public surface: a rename is a breaking change.
+
 - The format's icon, on the registries' pages and in the Extensions view.
 
 ## 0.1.0
