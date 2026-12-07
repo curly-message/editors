@@ -146,5 +146,10 @@
     "vscode-textmate": "9.3.2",
     "yaml": "2.9.1",
     "yauzl": "3.4.0"
+  },
+  "overrides": {
+    "@vscode/vsce": {
+      "minimatch": "11.0.10"
+    }
   }
 }
