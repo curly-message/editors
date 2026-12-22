@@ -67,7 +67,7 @@ Tech stack of `vscode/` — **ground truth, do not assume otherwise**:
 | Lint | ESLint flat config with `@stylistic`, run by a pre-commit hook |
 | Runtime dependencies | none: the extension depends on no extension and ships no module |
 | Supported runtimes | VS Code 1.97 or later (`engines.vscode`), the first whose own YAML grammar is the one a catalogue is read through; Node 22+ to build and test. No Bun or Deno leg: the package runs no code of its own in any runtime, and its build runs `@vscode/vsce`, a Node tool |
-| CI | `tests.yml` (Node 22 and 24 on Linux, macOS and Windows, and the smoke run on Linux), `bench.yml` and `bench-label.yml`, `rerun.yml`, `publish-vscode.yml` |
+| CI | `tests.yml` (Node 22 and 24 on Linux, Windows and, except on a pull request, macOS, and the smoke run on Linux), `bench.yml` and `bench-label.yml`, `rerun.yml`, `publish-vscode.yml` |
 
 Commands, run from `vscode/`:
 
