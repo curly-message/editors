@@ -29,6 +29,15 @@ The **Benchmark** workflow runs it on every pull request that touches what it
 measures, against the pull request's base, and posts the table; a release
 writes its own into the package's `BENCH.md`.
 
+A time is marked `slower` or `faster` where two measurements in a row find it
+so, by a difference significant at 99% and over 3%, and `noise` otherwise. A
+count is the lowest of four readings, and `noise` where the lowest is the same
+on both sides and another reading is not. A count that grew, a time `slower`
+by over 10%, a row gone missing or changing kind, or a row that fails on the
+base fails the check unless the pull request carries the `bench-accepted`
+label, and such a pull request says which rows are slower or grew, and why;
+adding or removing the label runs it again.
+
 ## Releasing
 
 The extension is released from `main` by the **VS Code publish** workflow
