@@ -76,9 +76,11 @@ either registry is given. It runs the two registries' own tools,
 `@vscode/vsce` and `ovsx`, installed from the lockfile with no install
 script.
 
-A release GitHub finds no runner for before its `release` job starts, macOS
-above all, is re-run once by itself (`rerun.yml`): nothing is published yet, and
-the jobs that passed are kept. A second time, **Re-run failed jobs** by hand.
+A release that GitHub finds no runner for before its `release` job is reached,
+macOS above all, is re-run once by itself (`rerun.yml`): nothing is published
+yet, and the jobs that passed are kept. A second time, **Re-run failed jobs** by
+hand. So a release is dispatched again only after its run's latest attempt has
+ended: one dispatched as `next` beside it would cut a second prerelease.
 
 **A release that stops** after its tag exists is finished by **Re-run failed
 jobs** on its run, before any further release: the re-run reuses the run's
