@@ -15,13 +15,14 @@ on:
 jobs:
   # The extension ships no code, so there is no runtime of its own to test it
   # on: these are the Node versions that build and pack it. GitHub places few
-  # macOS jobs at once, so a pull request runs none and waits for none.
+  # macOS jobs at once, so they run before a release and by hand alone: a pull
+  # request and a push wait for none.
   Tests:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
         node-version: [22, 24]
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest", "macOS-latest"]') }}
+        os: ${{ fromJSON(github.event_name != 'workflow_dispatch' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest", "macOS-latest"]') }}
     defaults:
       run:
         working-directory: vscode
